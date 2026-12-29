@@ -2,195 +2,240 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <script>
+    // Mantiene la actividad en memoria si el navegador bloquea el almacenamiento.
+    const datosLocales = (() => {
+        const temporal = new Map();
+        let avisado = false;
+        function avisar() {
+            if (avisado) return;
+            avisado = true;
+            const mostrar = () => {
+                const aviso = document.createElement('div');
+                aviso.setAttribute('role','status');
+                aviso.textContent = 'El navegador ha bloqueado el guardado. Los cambios solo se conservarán en esta página.';
+                aviso.style.cssText = 'position:fixed;inset:auto 1rem 1rem;z-index:99999;background:#172033;color:white;font:1rem/1.45 system-ui;padding:.8rem;border-radius:.5rem;pointer-events:none';
+                document.body.append(aviso);
+                setTimeout(() => aviso.remove(), 7500);
+            };
+            if (document.body) mostrar();
+            else document.addEventListener('DOMContentLoaded', mostrar, {once:true});
+        }
+        return {
+            getItem(key) {
+                if (temporal.has(key)) return temporal.get(key);
+                try { return window.localStorage.getItem(key); }
+                catch { avisar(); return null; }
+            },
+            setItem(key, value) {
+                try { window.localStorage.setItem(key, value); temporal.delete(key); }
+                catch { temporal.set(key, String(value)); avisar(); }
+            },
+            removeItem(key) {
+                try { window.localStorage.removeItem(key); temporal.delete(key); }
+                catch { temporal.set(key, null); avisar(); }
+            }
+        };
+    })();
+    </script>
+    <script>
+    function leerLista(key) {
+        try {
+            const datos = JSON.parse(datosLocales.getItem(key));
+            return Array.isArray(datos) ? datos : [];
+        } catch { return []; }
+    }
+    </script>
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Nexus</title>
     <style>
         :root {
-            --bg-dark: #000000; 
-            --panel-bg: rgba(28, 28, 30, 0.7); 
+            --bg-dark: #000000;
+            --panel-bg: rgba(28, 28, 30, 0.7);
             --panel-hover: rgba(44, 44, 46, 0.9);
-            --text-main: #F2F2F7; 
-            --text-muted: #AEAEB2; 
+            --text-main: #F2F2F7;
+            --text-muted: #AEAEB2;
             --accent: #5E5CE6;
             --accent-glow: rgba(94, 92, 230, 0.5);
-            --danger: #FF453A; 
-            --success: #32D74B; 
-            --warning: #FF9F0A; 
+            --danger: #FF453A;
+            --success: #32D74B;
+            --warning: #FF9F0A;
             --medical: #0A84FF;
             --family: #FF375F;
             --radius: 24px;
         }
-        
+
         body {
             font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, sans-serif;
-            background-color: var(--bg-dark); 
+            background-color: var(--bg-dark);
             background-image: radial-gradient(circle at 50% -20%, rgba(94, 92, 230, 0.15) 0%, transparent 60%);
-            color: var(--text-main); 
-            margin: 0; 
-            display: flex; 
-            height: 100vh; 
-            overflow: hidden; 
-            flex-direction: column; 
+            color: var(--text-main);
+            margin: 0;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+            flex-direction: column;
             -webkit-font-smoothing: antialiased;
         }
-        
-        .glass-panel { 
-            background: var(--panel-bg); 
-            backdrop-filter: blur(20px); 
-            -webkit-backdrop-filter: blur(20px); 
-            border: 1px solid rgba(255,255,255,0.08); 
-            border-radius: var(--radius); 
-            box-shadow: 0 8px 32px rgba(0,0,0,0.4); 
+
+        .glass-panel {
+            background: var(--panel-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: var(--radius);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.4);
         }
 
-        .main-content { 
-            flex: 1; 
-            padding: 80px 20px 110px 20px; 
-            overflow-y: auto; 
-            max-width: 750px; 
-            margin: 0 auto; 
-            width: 100%; 
-            box-sizing: border-box; 
-            scroll-behavior: smooth; 
+        .main-content {
+            flex: 1;
+            padding: 80px 20px 110px 20px;
+            overflow-y: auto;
+            max-width: 750px;
+            margin: 0 auto;
+            width: 100%;
+            box-sizing: border-box;
+            scroll-behavior: smooth;
         }
-        
+
         .view { display: none; opacity: 0; transform: translateY(15px); transition: all 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); }
         .view.active { display: block; opacity: 1; transform: translateY(0); }
-        
+
         h3 { font-size: 1.8rem; font-weight: 800; margin-top: 0; margin-bottom: 8px; color: var(--text-main); letter-spacing: -0.5px; }
         h4 { font-size: 1.15rem; font-weight: 600; color: var(--accent); margin-bottom: 15px; margin-top: 30px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); }
         p.desc { font-size: 0.95em; color: var(--text-muted); margin-bottom: 25px; line-height: 1.6; }
-        
+
         textarea, input[type="text"], input[type="password"], input[type="date"], input[type="time"], input[type="url"], input[type="range"], select {
-            width: 100%; 
-            background-color: rgba(0,0,0,0.3); 
-            color: var(--text-main); 
-            border: 1px solid rgba(255,255,255,0.1); 
-            padding: 16px 20px; 
-            border-radius: 16px; 
-            margin-bottom: 15px; 
-            box-sizing: border-box; 
-            font-family: inherit; 
-            font-size: 1rem; 
-            transition: all 0.3s ease; 
+            width: 100%;
+            background-color: rgba(0,0,0,0.3);
+            color: var(--text-main);
+            border: 1px solid rgba(255,255,255,0.1);
+            padding: 16px 20px;
+            border-radius: 16px;
+            margin-bottom: 15px;
+            box-sizing: border-box;
+            font-family: inherit;
+            font-size: 1rem;
+            transition: all 0.3s ease;
         }
-        
-        textarea:focus, input:focus, select:focus { 
-            outline: none; 
-            border-color: var(--accent); 
-            box-shadow: 0 0 0 4px var(--accent-glow); 
-            background-color: rgba(0,0,0,0.5); 
+
+        textarea:focus, input:focus, select:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 4px var(--accent-glow);
+            background-color: rgba(0,0,0,0.5);
         }
-        
+
         textarea { height: 120px; resize: none; }
-        
-        select { 
-            cursor: pointer; 
-            appearance: none; 
-            background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23A0A0A5%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.4-12.8z%22%2F%3E%3C%2Fsvg%3E'); 
-            background-repeat: no-repeat; 
-            background-position: right 18px top 50%; 
-            background-size: 12px auto; 
+
+        select {
+            cursor: pointer;
+            appearance: none;
+            background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23A0A0A5%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.4-12.8z%22%2F%3E%3C%2Fsvg%3E');
+            background-repeat: no-repeat;
+            background-position: right 18px top 50%;
+            background-size: 12px auto;
         }
-        
-        button { 
-            background: linear-gradient(135deg, var(--accent) 0%, #7B78FF 100%); 
-            color: #fff; 
-            border: none; 
-            padding: 18px 24px; 
-            border-radius: 16px; 
-            cursor: pointer; 
-            font-weight: 700; 
-            font-size: 1.05rem; 
-            transition: all 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); 
-            width: 100%; 
-            margin-bottom: 10px; 
-            box-shadow: 0 4px 15px var(--accent-glow); 
-            letter-spacing: 0.5px; 
+
+        button {
+            background: linear-gradient(135deg, var(--accent) 0%, #7B78FF 100%);
+            color: #fff;
+            border: none;
+            padding: 18px 24px;
+            border-radius: 16px;
+            cursor: pointer;
+            font-weight: 700;
+            font-size: 1.05rem;
+            transition: all 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+            width: 100%;
+            margin-bottom: 10px;
+            box-shadow: 0 4px 15px var(--accent-glow);
+            letter-spacing: 0.5px;
         }
-        
+
         button:hover { transform: translateY(-2px); box-shadow: 0 8px 25px var(--accent-glow); filter: brightness(1.1); }
         button:active { transform: translateY(1px) scale(0.98); }
         button.secondary { background: rgba(255,255,255,0.05); color: var(--text-main); box-shadow: none; border: 1px solid rgba(255,255,255,0.1); }
         button.secondary:hover { background: rgba(255,255,255,0.1); }
         button.danger { background: linear-gradient(135deg, var(--danger) 0%, #FF6B63 100%); box-shadow: 0 4px 15px rgba(255, 69, 58, 0.3); }
-        
+
         .input-group { display: flex; gap: 12px; align-items: stretch; margin-bottom: 15px; }
         .input-group textarea, .input-group input, .input-group select { margin-bottom: 0; flex: 1; }
-        
-        .icon-btn { 
-            width: 60px; 
-            height: auto; 
-            background-color: rgba(255,255,255,0.05); 
-            color: var(--accent); 
-            border-radius: 16px; 
-            font-size: 1.5rem; 
-            display: flex; 
-            align-items: center; 
-            justify-content: center; 
-            margin-bottom: 0; 
-            border: 1px solid rgba(255,255,255,0.1); 
-            box-shadow: none; 
+
+        .icon-btn {
+            width: 60px;
+            height: auto;
+            background-color: rgba(255,255,255,0.05);
+            color: var(--accent);
+            border-radius: 16px;
+            font-size: 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 0;
+            border: 1px solid rgba(255,255,255,0.1);
+            box-shadow: none;
             transition: all 0.3s;
         }
-        
+
         .icon-btn:hover { background-color: rgba(255,255,255,0.1); color: #fff; }
         .icon-btn.listening { background: var(--danger); color: white; animation: micPulse 1s infinite alternate; border-color: transparent; }
         @keyframes micPulse { from { transform: scale(1); box-shadow: 0 0 10px rgba(255,69,58,0.5); } to { transform: scale(1.05); box-shadow: 0 0 25px rgba(255,69,58,0.8); } }
 
         .task-list { list-style: none; padding: 0; margin: 0; }
-        .task-list li { 
-            background-color: var(--panel-bg); 
-            margin-bottom: 12px; 
-            padding: 16px; 
-            border-radius: 16px; 
-            display: flex; 
-            justify-content: space-between; 
-            align-items: flex-start; 
-            border: 1px solid rgba(255,255,255,0.05); 
-            transition: all 0.2s ease; 
+        .task-list li {
+            background-color: var(--panel-bg);
+            margin-bottom: 12px;
+            padding: 16px;
+            border-radius: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            border: 1px solid rgba(255,255,255,0.05);
+            transition: all 0.2s ease;
         }
         .task-list li:hover { border-color: rgba(255,255,255,0.15); background-color: var(--panel-hover); }
-        
-        .action-icon { 
-            background: transparent; 
-            color: var(--text-muted); 
-            padding: 8px; 
-            width: auto; 
-            margin: 0; 
-            font-size: 1.2rem; 
-            border-radius: 10px; 
-            transition: all 0.2s; 
-            box-shadow: none; 
-            border: none; 
-            display: flex; 
-            align-items: center; 
-            justify-content: center; 
+
+        .action-icon {
+            background: transparent;
+            color: var(--text-muted);
+            padding: 8px;
+            width: auto;
+            margin: 0;
+            font-size: 1.2rem;
+            border-radius: 10px;
+            transition: all 0.2s;
+            box-shadow: none;
+            border: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
         }
         .action-icon:hover { background-color: rgba(255,255,255,0.1); color: #fff; transform: scale(1.1); }
         .action-icon.delete:hover { background-color: rgba(255,69,58,0.15); color: var(--danger); }
 
-        .tag-badge { 
-            font-size: 0.75rem; 
-            font-weight: 700; 
-            padding: 4px 10px; 
-            border-radius: 8px; 
-            letter-spacing: 0.5px; 
-            text-transform: uppercase; 
-            margin-bottom: 6px; 
-            display: inline-block; 
+        .tag-badge {
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 8px;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            margin-bottom: 6px;
+            display: inline-block;
         }
 
-        .chat-container { 
-            background-color: transparent; 
-            height: 35vh; 
-            overflow-y: auto; 
-            margin-bottom: 15px; 
-            display: flex; 
-            flex-direction: column; 
-            gap: 15px; 
-            padding-right: 10px; 
-            scrollbar-width: thin; 
+        .chat-container {
+            background-color: transparent;
+            height: 35vh;
+            overflow-y: auto;
+            margin-bottom: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            padding-right: 10px;
+            scrollbar-width: thin;
         }
         .msg { padding: 16px 20px; border-radius: 20px; max-width: 85%; line-height: 1.5; font-size: 0.95rem; position: relative; }
         .msg.user { background: linear-gradient(135deg, var(--accent) 0%, #7B78FF 100%); align-self: flex-end; border-bottom-right-radius: 4px; box-shadow: 0 4px 15px rgba(94, 92, 230, 0.3); }
@@ -201,12 +246,12 @@
 
         .agenda-tags, .quick-prompts { display: flex; gap: 8px; margin-bottom: 15px; overflow-x: auto; padding-bottom: 10px; scrollbar-width: none; }
         .agenda-tags::-webkit-scrollbar, .quick-prompts::-webkit-scrollbar { display: none; }
-        .agenda-tags button, .quick-prompts button { 
-            width: auto; padding: 12px 20px; border-radius: 14px; margin: 0; 
-            background: rgba(255,255,255,0.05); color: var(--text-muted); font-size: 0.85rem; 
+        .agenda-tags button, .quick-prompts button {
+            width: auto; padding: 12px 20px; border-radius: 14px; margin: 0;
+            background: rgba(255,255,255,0.05); color: var(--text-muted); font-size: 0.85rem;
             flex-shrink: 0; border: 1px solid rgba(255,255,255,0.1); box-shadow: none; font-weight: 600;
         }
-        
+
         .agenda-tags button.active { background: var(--text-main); color: var(--bg-dark); border-color: transparent; }
         .agenda-tags button[data-color="medical"].active { background: var(--medical); color: white; }
         .agenda-tags button[data-color="family"].active { background: var(--family); color: white; }
@@ -214,59 +259,59 @@
         .quick-prompts button:hover { background: var(--accent); color: white; }
 
         .list-menu { display: flex; flex-direction: column; gap: 12px; }
-        .menu-item { 
-            background-color: var(--panel-bg); padding: 18px 20px; border-radius: 16px; 
-            display: flex; align-items: center; gap: 18px; cursor: pointer; font-weight: 500; 
-            transition: all 0.3s; border: 1px solid rgba(255,255,255,0.03); backdrop-filter: blur(10px); 
+        .menu-item {
+            background-color: var(--panel-bg); padding: 18px 20px; border-radius: 16px;
+            display: flex; align-items: center; gap: 18px; cursor: pointer; font-weight: 500;
+            transition: all 0.3s; border: 1px solid rgba(255,255,255,0.03); backdrop-filter: blur(10px);
         }
         .menu-item:hover { background-color: var(--panel-hover); transform: translateY(-2px); border-color: rgba(255,255,255,0.1); box-shadow: 0 6px 20px rgba(0,0,0,0.2); }
         .menu-item .icon { font-size: 1.6rem; width: 35px; text-align: center; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5)); }
         .menu-header { font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); margin-top: 25px; margin-bottom: 8px; font-weight: 800; letter-spacing: 1.5px; padding-left: 5px;}
 
-        .bottom-bar { 
-            position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); width: 90%; max-width: 400px; 
-            background-color: rgba(28, 28, 30, 0.85); backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px); 
-            border-radius: 40px; display: flex; justify-content: space-around; align-items: center; padding: 8px 12px; z-index: 1000; 
-            box-shadow: 0 20px 40px rgba(0,0,0,0.8), inset 0 1px 1px rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.1); 
+        .bottom-bar {
+            position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); width: 90%; max-width: 400px;
+            background-color: rgba(28, 28, 30, 0.85); backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px);
+            border-radius: 40px; display: flex; justify-content: space-around; align-items: center; padding: 8px 12px; z-index: 1000;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.8), inset 0 1px 1px rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.1);
         }
-        .nav-btn { 
-            background: transparent; border: none; color: var(--text-muted); width: 50px; height: 50px; 
-            display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin: 0; padding: 0; 
-            border-radius: 50%; transition: all 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); box-shadow: none; position: relative; 
+        .nav-btn {
+            background: transparent; border: none; color: var(--text-muted); width: 50px; height: 50px;
+            display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin: 0; padding: 0;
+            border-radius: 50%; transition: all 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); box-shadow: none; position: relative;
         }
         .nav-btn:hover { color: #fff; background: rgba(255,255,255,0.1); }
         .nav-btn.active { color: #fff; background: var(--accent); box-shadow: 0 8px 20px var(--accent-glow); }
 
         /* BOTÓN SOS FIJO */
-        .sos-btn { 
-            position: fixed; top: 20px; right: 20px; z-index: 1000; 
-            background: rgba(255, 69, 58, 0.15); color: var(--danger); 
-            border: 1px solid rgba(255, 69, 58, 0.3); border-radius: 50%; 
-            width: 45px; height: 45px; display: flex; align-items: center; justify-content: center; 
-            font-size: 1.2rem; font-weight: bold; cursor: pointer; backdrop-filter: blur(10px); 
-            transition: all 0.3s; padding: 0; margin: 0; box-shadow: none; 
+        .sos-btn {
+            position: fixed; top: 20px; right: 20px; z-index: 1000;
+            background: rgba(255, 69, 58, 0.15); color: var(--danger);
+            border: 1px solid rgba(255, 69, 58, 0.3); border-radius: 50%;
+            width: 45px; height: 45px; display: flex; align-items: center; justify-content: center;
+            font-size: 1.2rem; font-weight: bold; cursor: pointer; backdrop-filter: blur(10px);
+            transition: all 0.3s; padding: 0; margin: 0; box-shadow: none;
         }
         .sos-btn:hover { background: var(--danger); color: white; transform: scale(1.1); box-shadow: 0 0 20px rgba(255,69,58,0.5); }
 
         /* OVERLAYS */
-        .overlay { 
-            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; 
-            background-color: rgba(0,0,0,0.8); z-index: 9999; display: none; 
-            justify-content: center; align-items: center; flex-direction: column; 
-            padding: 20px; box-sizing: border-box; backdrop-filter: blur(25px); 
-            -webkit-backdrop-filter: blur(25px); opacity: 0; transition: opacity 0.3s; 
+        .overlay {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background-color: rgba(0,0,0,0.8); z-index: 9999; display: none;
+            justify-content: center; align-items: center; flex-direction: column;
+            padding: 20px; box-sizing: border-box; backdrop-filter: blur(25px);
+            -webkit-backdrop-filter: blur(25px); opacity: 0; transition: opacity 0.3s;
         }
         .overlay.visible { display: flex; opacity: 1; }
-        
+
         #sos-overlay { background-color: #000; }
         .breathe-circle { width: 150px; height: 150px; border-radius: 50%; background: radial-gradient(circle, var(--accent) 0%, transparent 70%); animation: breatheAnim 8s infinite ease-in-out; opacity: 0.6; }
         @keyframes breatheAnim { 0% { transform: scale(0.5); opacity: 0.2; } 50% { transform: scale(2.5); opacity: 0.8; } 100% { transform: scale(0.5); opacity: 0.2; } }
 
         /* Modal Edición */
-        .modal-box { 
-            background: var(--panel-bg); width: 100%; max-width: 400px; padding: 25px; 
-            border-radius: var(--radius); border: 1px solid rgba(255,255,255,0.1); 
-            box-shadow: 0 20px 50px rgba(0,0,0,0.5); transform: translateY(20px); transition: transform 0.3s; 
+        .modal-box {
+            background: var(--panel-bg); width: 100%; max-width: 400px; padding: 25px;
+            border-radius: var(--radius); border: 1px solid rgba(255,255,255,0.1);
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5); transform: translateY(20px); transition: transform 0.3s;
         }
         .overlay.visible .modal-box { transform: translateY(0); }
 
@@ -275,59 +320,66 @@
         details.completed-tasks summary { padding: 15px 20px; font-weight: 600; color: var(--text-muted); cursor: pointer; list-style: none; display: flex; align-items: center; gap: 10px; }
         details.completed-tasks summary::-webkit-details-marker { display: none; }
         details.completed-tasks[open] summary { border-bottom: 1px solid rgba(255,255,255,0.05); color: var(--success); }
-        
+
         /* Custom Checkbox */
-        .custom-check { 
-            appearance: none; width: 26px; height: 26px; border: 2px solid var(--text-muted); 
-            border-radius: 8px; margin: 0; cursor: pointer; position: relative; transition: all 0.2s; 
-            background: transparent; flex-shrink: 0; margin-top: 4px; 
+        .custom-check {
+            appearance: none; width: 26px; height: 26px; border: 2px solid var(--text-muted);
+            border-radius: 8px; margin: 0; cursor: pointer; position: relative; transition: all 0.2s;
+            background: transparent; flex-shrink: 0; margin-top: 4px;
         }
         .custom-check:checked { background-color: var(--success); border-color: var(--success); }
         .custom-check:checked::after { content: '✓'; position: absolute; color: black; font-weight: bold; font-size: 16px; top: 50%; left: 50%; transform: translate(-50%, -50%); }
 
         .progress-bar-container { width: 100%; background-color: rgba(255,255,255,0.05); border-radius: 10px; height: 10px; margin-bottom: 25px; overflow: hidden; box-shadow: inset 0 2px 5px rgba(0,0,0,0.5);}
         .progress-bar-fill { height: 100%; background: linear-gradient(90deg, var(--success) 0%, #50E3C2 100%); width: 0%; transition: width 0.6s cubic-bezier(0.25, 0.8, 0.25, 1); box-shadow: 0 0 10px rgba(50, 215, 75, 0.5);}
-        
+
         .checkbox-item { display: flex; align-items: center; gap: 15px; background: var(--panel-bg); padding: 18px; border-radius: 16px; margin-bottom: 12px; border: 1px solid rgba(255,255,255,0.03); transition: background 0.2s;}
         .checkbox-item:hover { background: var(--panel-hover);}
         .checkbox-item input[type="checkbox"] { width: 24px; height: 24px; margin: 0; accent-color: var(--accent); cursor: pointer;}
-        
+
         .timer-display { font-size: 5rem; text-align: center; margin: 20px 0; font-weight: 800; background: linear-gradient(135deg, var(--accent) 0%, #7B78FF 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-variant-numeric: tabular-nums; filter: drop-shadow(0 4px 10px rgba(94, 92, 230, 0.3));}
 
         /* --- EL BÚHO FLOTANTE ARRASTRABLE --- */
         #floating-mentor {
-            position: fixed; 
-            z-index: 1002; 
+            position: fixed;
+            z-index: 1002;
             top: calc(100% - 150px); left: calc(100% - 75px);
-            width: 60px; height: 60px; 
+            width: 60px; height: 60px;
             background: rgba(28, 28, 30, 0.8);
-            border: 2px solid var(--warning); 
-            border-radius: 50%; 
+            border: 2px solid var(--warning);
+            border-radius: 50%;
             display: flex; align-items: center; justify-content: center;
             font-size: 2.2rem; cursor: grab; backdrop-filter: blur(10px);
             box-shadow: 0 4px 20px rgba(255, 159, 10, 0.4), inset 0 0 10px rgba(255,255,255,0.1);
-            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), background 0.3s; 
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), background 0.3s;
             user-select: none; -webkit-user-select: none; touch-action: none;
         }
         #floating-mentor.breathing { animation: breatheOwl 4s ease-in-out infinite; }
         #floating-mentor:active { cursor: grabbing; transform: scale(0.95); }
         @keyframes breatheOwl { 0% { transform: translateY(0) scale(1); } 50% { transform: translateY(-8px) scale(1.02); } 100% { transform: translateY(0) scale(1); } }
-        
+
         #mentor-bubble {
-            position: fixed; z-index: 1001; 
+            position: fixed; z-index: 1001;
             background: rgba(28, 28, 30, 0.95); border: 1px solid var(--warning);
-            border-radius: 20px; padding: 20px; width: 280px; display: none; 
+            border-radius: 20px; padding: 20px; width: 280px; display: none;
             box-shadow: 0 15px 40px rgba(0,0,0,0.8), 0 0 20px rgba(255, 159, 10, 0.15);
-            backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); 
+            backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
             animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); box-sizing: border-box;
         }
         @keyframes popIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-        
+
         .mentor-text { font-size: 0.95rem; color: var(--text-main); margin-bottom: 18px; font-style: italic; line-height: 1.5;}
         .mentor-text strong { color: var(--warning); font-style: normal; font-size: 1.05em; display: block; margin-bottom: 5px;}
         .mentor-options { display: flex; flex-direction: column; gap: 10px; }
         .mentor-options button { padding: 12px; font-size: 0.9rem; margin: 0; background: rgba(255,255,255,0.05); color: var(--text-main); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; box-shadow: none; font-weight: 500;}
         .mentor-options button:hover { background: var(--warning); border-color: var(--warning); color: black;}
+    </style>
+    <style>
+        :is(a[href],button,input,textarea,select,summary,[tabindex],[role="button"]):focus-visible {
+            outline: 3px solid #0e7490 !important;
+            outline-offset: 3px;
+            box-shadow: 0 0 0 3px #fff !important;
+        }
     </style>
 </head>
 <body>
@@ -403,7 +455,7 @@
                 <li><strong>🚨 Botón SOS:</strong> Fijo arriba a la derecha. Púlsalo ante sobrecarga o meltdown.</li>
             </ul>
         </details>
-        
+
         <!-- 1. VOLCADO -->
         <div id="volcado" class="view active">
             <h3>🧠 Volcado de Memoria</h3>
@@ -436,7 +488,7 @@
                     <input type="date" id="agendaDate" style="margin-bottom: 0;">
                     <input type="time" id="agendaTime" style="margin-bottom: 0;">
                 </div>
-                
+
                 <select id="agendaRecurrencia" style="margin-bottom: 15px;">
                     <option value="none">🔄 Sin repetición (Evento único)</option>
                     <option value="daily">🔄 Repetir Diariamente</option>
@@ -451,7 +503,7 @@
                 </div>
                 <button onclick="guardarAgenda()" style="margin-bottom: 0;">Añadir al Pergamino</button>
             </div>
-            
+
             <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 15px;">
                 <h4 style="margin: 0;">☀️ Para Hoy</h4>
                 <span id="agendaProgressText" style="font-size: 0.85rem; color: var(--text-muted); font-weight: 600;">0/0</span>
@@ -484,12 +536,12 @@
             </div>
 
             <div class="chat-container" id="chatBox"><div class="msg ai">Salve, magister. Soy tu consejero analítico. Entorno de baja fricción activo. ¿Qué caos estructural ordenamos hoy?</div></div>
-            
+
             <div class="input-group">
                 <input type="text" id="iaInput" placeholder="Consulta al Oráculo..." onkeypress="if(event.key === 'Enter') enviarIA()">
                 <button class="icon-btn" onclick="dictarVoz('iaInput', this, true)">🎙️</button>
             </div>
-            
+
             <!-- PROMPTS ORIGINALES RESTAURADOS + NUEVOS -->
             <div class="quick-prompts">
                 <button onclick="usarPromptRapido('Desglosa este proyecto en pasos ridículamente pequeños y fáciles de hacer: ')">⚡ Desglosar</button>
@@ -544,7 +596,7 @@
                 <div class="menu-item" onclick="toggleRefugio()"><span class="icon">⬛</span><span>Apagón Sensorial Visual</span></div>
                 <div class="menu-item" onclick="switchView('termometro')"><span class="icon">🌡️</span><span>Termómetro Sensorial</span></div>
                 <div class="menu-item" onclick="switchView('grounding')"><span class="icon">⚓</span><span>Ancla (Técnica 5-4-3-2-1)</span></div>
-                
+
                 <div class="menu-header">Rescate Ejecutivo</div>
                 <div class="menu-item" onclick="switchView('alarma')"><span class="icon">⏰</span><span>Alarma Cognitiva</span></div>
                 <div class="menu-item" onclick="switchView('migas')"><span class="icon">🍞</span><span>Migas de Pan (Guardar contexto)</span></div>
@@ -559,7 +611,7 @@
                 <div class="menu-item" onclick="switchView('escudos')"><span class="icon">🛡️</span><span>Mis Escudos Profesionales</span></div>
                 <div class="menu-item" onclick="switchView('intero')"><span class="icon">🪫</span><span>Escáner Interoceptivo</span></div>
                 <div class="menu-item" onclick="switchView('dopamina')"><span class="icon">💊</span><span>Menú de Dopamina</span></div>
-                
+
                 <div class="menu-header">Sistema</div>
                 <div class="menu-item" onclick="switchView('config')"><span class="icon">🔑</span><span>Configuración API Groq</span></div>
             </div>
@@ -725,7 +777,7 @@
             <button onclick="guardarConfig()">Guardar en dispositivo</button>
             <p id="configStatus" style="color: var(--success); display: none; text-align: center; margin-top: 10px;">Guardado con éxito.</p>
         </div>
-        
+
     </div>
 
     <!-- Barra Inferior -->
@@ -740,54 +792,54 @@
     <script>
         // --- NAVEGACIÓN ---
         function switchView(id, btn=null) {
-            document.querySelectorAll('.view').forEach(v => { 
-                v.classList.remove('active'); 
-                setTimeout(()=> { if(!v.classList.contains('active')) v.style.display='none'; }, 400); 
+            document.querySelectorAll('.view').forEach(v => {
+                v.classList.remove('active');
+                setTimeout(()=> { if(!v.classList.contains('active')) v.style.display='none'; }, 400);
             });
             const target = document.getElementById(id);
-            target.style.display = 'block'; 
+            target.style.display = 'block';
             setTimeout(() => target.classList.add('active'), 10);
-            if(btn) { 
-                document.querySelectorAll('.bottom-bar .nav-btn').forEach(b => b.classList.remove('active')); 
-                btn.classList.add('active'); 
+            if(btn) {
+                document.querySelectorAll('.bottom-bar .nav-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
             }
-            if(id !== 'volcado') { 
-                const guia = document.getElementById('guiaInstrucciones'); 
-                if(guia) guia.removeAttribute("open"); 
+            if(id !== 'volcado') {
+                const guia = document.getElementById('guiaInstrucciones');
+                if(guia) guia.removeAttribute("open");
             }
             cerrarMentor();
         }
 
         // --- SISTEMA SOS (MELTDOWN) ---
-        let sosInterval; 
-        let audioCtxTone, oscillator; 
+        let sosInterval;
+        let audioCtxTone, oscillator;
         let isPlayingTone = false;
 
         function activarSOS() {
-            const overlay = document.getElementById('sos-overlay'); 
+            const overlay = document.getElementById('sos-overlay');
             overlay.classList.add('visible');
-            const textos = ["Inhala...", "Mantén...", "Exhala...", "Vacío..."]; 
+            const textos = ["Inhala...", "Mantén...", "Exhala...", "Vacío..."];
             let i = 0;
             document.getElementById('sosText').innerText = textos[0];
-            sosInterval = setInterval(() => { 
-                i = (i+1)%textos.length; 
-                document.getElementById('sosText').innerText = textos[i]; 
+            sosInterval = setInterval(() => {
+                i = (i+1)%textos.length;
+                document.getElementById('sosText').innerText = textos[i];
             }, 4000);
-            
+
             if(!audioCtxTone) audioCtxTone = new (window.AudioContext || window.webkitAudioContext)();
-            oscillator = audioCtxTone.createOscillator(); 
-            oscillator.type = 'sine'; 
+            oscillator = audioCtxTone.createOscillator();
+            oscillator.type = 'sine';
             oscillator.frequency.value = 432;
-            const gain = audioCtxTone.createGain(); 
-            gain.gain.value = 0.05; 
-            oscillator.connect(gain); 
-            gain.connect(audioCtxTone.destination); 
+            const gain = audioCtxTone.createGain();
+            gain.gain.value = 0.05;
+            oscillator.connect(gain);
+            gain.connect(audioCtxTone.destination);
             oscillator.start();
             if(audioCtxTone.state === 'suspended') audioCtxTone.resume();
         }
 
         function desactivarSOS() {
-            document.getElementById('sos-overlay').classList.remove('visible'); 
+            document.getElementById('sos-overlay').classList.remove('visible');
             clearInterval(sosInterval);
             if(oscillator) { oscillator.stop(); oscillator.disconnect(); }
         }
@@ -795,105 +847,105 @@
         function togglePitidoPuro() {
             if(!audioCtxTone) audioCtxTone = new (window.AudioContext || window.webkitAudioContext)();
             if(!isPlayingTone) {
-                oscillator = audioCtxTone.createOscillator(); 
-                oscillator.type = 'sine'; 
+                oscillator = audioCtxTone.createOscillator();
+                oscillator.type = 'sine';
                 oscillator.frequency.value = 432;
-                const gain = audioCtxTone.createGain(); 
-                gain.gain.value = 0.1; 
-                oscillator.connect(gain); 
-                gain.connect(audioCtxTone.destination); 
+                const gain = audioCtxTone.createGain();
+                gain.gain.value = 0.1;
+                oscillator.connect(gain);
+                gain.connect(audioCtxTone.destination);
                 oscillator.start();
-                if(audioCtxTone.state === 'suspended') audioCtxTone.resume(); 
+                if(audioCtxTone.state === 'suspended') audioCtxTone.resume();
                 isPlayingTone = true;
-            } else { 
-                oscillator.stop(); 
-                oscillator.disconnect(); 
-                isPlayingTone = false; 
+            } else {
+                oscillator.stop();
+                oscillator.disconnect();
+                isPlayingTone = false;
             }
             document.getElementById('textTone').innerText = isPlayingTone ? "Detener Tono Puro" : "Activar Tono Puro (432Hz)";
             document.getElementById('iconTone').innerText = isPlayingTone ? "⏹️" : "🎛️";
         }
 
-        function toggleRefugio() { 
-            const overlay = document.getElementById('refugio-overlay'); 
-            overlay.classList.toggle('visible'); 
+        function toggleRefugio() {
+            const overlay = document.getElementById('refugio-overlay');
+            overlay.classList.toggle('visible');
         }
 
         // --- BÚHO FLOTANTE ARRASTRABLE ---
-        const owl = document.getElementById('floating-mentor'); 
+        const owl = document.getElementById('floating-mentor');
         const bubble = document.getElementById('mentor-bubble');
-        let isDragging = false; 
-        let wasDragged = false; 
+        let isDragging = false;
+        let wasDragged = false;
         let dragStartX, dragStartY, owlStartX, owlStartY;
 
         function startDrag(e) {
-            if (e.type === 'touchstart') { 
-                dragStartX = e.touches[0].clientX; 
-                dragStartY = e.touches[0].clientY; 
-            } else { 
-                dragStartX = e.clientX; 
-                dragStartY = e.clientY; 
+            if (e.type === 'touchstart') {
+                dragStartX = e.touches[0].clientX;
+                dragStartY = e.touches[0].clientY;
+            } else {
+                dragStartX = e.clientX;
+                dragStartY = e.clientY;
             }
-            owlStartX = owl.offsetLeft; 
-            owlStartY = owl.offsetTop; 
-            isDragging = true; 
+            owlStartX = owl.offsetLeft;
+            owlStartY = owl.offsetTop;
+            isDragging = true;
             wasDragged = false;
-            owl.style.bottom = 'auto'; 
-            owl.style.right = 'auto'; 
-            owl.style.transition = 'none'; 
+            owl.style.bottom = 'auto';
+            owl.style.right = 'auto';
+            owl.style.transition = 'none';
             owl.classList.remove('breathing');
             if(bubble.style.display === 'block') bubble.style.display = 'none';
         }
 
         function moveDrag(e) {
-            if (!isDragging) return; 
-            e.preventDefault(); 
+            if (!isDragging) return;
+            e.preventDefault();
             let clientX, clientY;
-            if (e.type === 'touchmove') { 
-                clientX = e.touches[0].clientX; 
-                clientY = e.touches[0].clientY; 
-            } else { 
-                clientX = e.clientX; 
-                clientY = e.clientY; 
+            if (e.type === 'touchmove') {
+                clientX = e.touches[0].clientX;
+                clientY = e.touches[0].clientY;
+            } else {
+                clientX = e.clientX;
+                clientY = e.clientY;
             }
-            let dx = clientX - dragStartX; 
+            let dx = clientX - dragStartX;
             let dy = clientY - dragStartY;
             if (Math.abs(dx) > 5 || Math.abs(dy) > 5) wasDragged = true;
-            
+
             let newLeft = Math.max(0, Math.min(owlStartX + dx, window.innerWidth - owl.offsetWidth));
             let newTop = Math.max(0, Math.min(owlStartY + dy, window.innerHeight - owl.offsetHeight));
-            
-            owl.style.left = newLeft + 'px'; 
+
+            owl.style.left = newLeft + 'px';
             owl.style.top = newTop + 'px';
         }
 
         function endDrag() {
-            if(!isDragging) return; 
+            if(!isDragging) return;
             isDragging = false;
-            owl.style.transition = 'transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), background 0.3s'; 
+            owl.style.transition = 'transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), background 0.3s';
             owl.classList.add('breathing');
         }
 
-        owl.addEventListener('mousedown', startDrag); 
-        document.addEventListener('mousemove', moveDrag, {passive: false}); 
+        owl.addEventListener('mousedown', startDrag);
+        document.addEventListener('mousemove', moveDrag, {passive: false});
         document.addEventListener('mouseup', endDrag);
-        
-        owl.addEventListener('touchstart', startDrag, {passive: false}); 
-        document.addEventListener('touchmove', moveDrag, {passive: false}); 
+
+        owl.addEventListener('touchstart', startDrag, {passive: false});
+        document.addEventListener('touchmove', moveDrag, {passive: false});
         document.addEventListener('touchend', endDrag);
 
         function positionBubble() {
             const owlRect = owl.getBoundingClientRect();
-            let bTop = owlRect.top - bubble.offsetHeight - 15; 
+            let bTop = owlRect.top - bubble.offsetHeight - 15;
             let bLeft = owlRect.left - bubble.offsetWidth + owl.offsetWidth;
-            
-            if (bTop < 10) bTop = owlRect.bottom + 15; 
-            if (bLeft < 10) bLeft = 10; 
+
+            if (bTop < 10) bTop = owlRect.bottom + 15;
+            if (bLeft < 10) bLeft = 10;
             if (bLeft + bubble.offsetWidth > window.innerWidth) bLeft = window.innerWidth - bubble.offsetWidth - 10;
-            
-            bubble.style.top = bTop + 'px'; 
-            bubble.style.left = bLeft + 'px'; 
-            bubble.style.bottom = 'auto'; 
+
+            bubble.style.top = bTop + 'px';
+            bubble.style.left = bLeft + 'px';
+            bubble.style.bottom = 'auto';
             bubble.style.right = 'auto';
         }
 
@@ -901,84 +953,107 @@
             if (wasDragged) { e.preventDefault(); return; }
             if(bubble.style.display === 'block') {
                 cerrarMentor();
-            } else { 
-                bubble.style.display = 'block'; 
-                positionBubble(); 
-                if(navigator.vibrate) navigator.vibrate(50); 
+            } else {
+                bubble.style.display = 'block';
+                positionBubble();
+                if(navigator.vibrate) navigator.vibrate(50);
             }
         };
 
         function cerrarMentor() { bubble.style.display = 'none'; }
-        
-        function mentorAction(action) { 
-            cerrarMentor(); 
-            switchView(action); 
+
+        function mentorAction(action) {
+            cerrarMentor();
+            switchView(action);
         }
 
         // --- VOZ ---
-        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition; 
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
         let recognition;
-        if (SpeechRecognition) { 
-            recognition = new SpeechRecognition(); 
-            recognition.lang = 'es-ES'; 
-            recognition.continuous = false; 
+        if (SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.lang = 'es-ES';
+            recognition.continuous = false;
         }
 
         function dictarVoz(id, btn, autoSend = false) {
             if (!recognition) return alert("Navegador no compatible con dictado.");
             btn.classList.add('listening');
             recognition.onresult = (e) => {
-                const t = e.results[0][0].transcript; 
+                const t = e.results[0][0].transcript;
                 const i = document.getElementById(id);
-                i.value = (i.value && !autoSend) ? i.value + ' ' + t : t; 
-                btn.classList.remove('listening'); 
+                i.value = (i.value && !autoSend) ? i.value + ' ' + t : t;
+                btn.classList.remove('listening');
                 if(autoSend) enviarIA();
             };
-            recognition.onerror = () => btn.classList.remove('listening'); 
+            recognition.onerror = () => btn.classList.remove('listening');
             recognition.start();
         }
 
         function leerTextoTTS(texto) {
-            if(!window.speechSynthesis) return; 
+            if(!window.speechSynthesis) return;
             window.speechSynthesis.cancel();
-            let u = new SpeechSynthesisUtterance(decodeURIComponent(texto)); 
-            u.lang = 'es-ES'; 
+            let u = new SpeechSynthesisUtterance(decodeURIComponent(texto));
+            u.lang = 'es-ES';
             window.speechSynthesis.speak(u);
         }
 
-        function leerTexto(id) { 
-            const val = document.getElementById(id).value; 
-            if(val) leerTextoTTS(encodeURIComponent(val)); 
+        function leerTexto(id) {
+            const val = document.getElementById(id).value;
+            if(val) leerTextoTTS(encodeURIComponent(val));
         }
 
-        function copiarTextoRapido(text, btn) {
-            navigator.clipboard.writeText(text); 
-            const o = btn.innerText; 
-            btn.innerText = "¡Copiado!"; 
-            btn.style.background = "var(--success)"; 
+        async function copiarTextoRapido(text, btn) {
+            if (btn.disabled) return;
+            btn.disabled = true;
+            try {
+                await navigator.clipboard.writeText(text);
+            } catch {
+                btn.disabled = false;
+                window.prompt('No se pudo copiar automáticamente. Copia este texto:', text);
+                return;
+            }
+            const o = btn.innerText;
+            btn.innerText = "¡Copiado!";
+            btn.style.background = "var(--success)";
             btn.style.color = "black";
-            setTimeout(() => { 
-                btn.innerText = o; 
-                btn.style.background = "rgba(255,255,255,0.05)"; 
-                btn.style.color = "var(--text-main)"; 
+            setTimeout(() => {
+                btn.disabled = false;
+                btn.innerText = o;
+                btn.style.background = "rgba(255,255,255,0.05)";
+                btn.style.color = "var(--text-main)";
             }, 2000);
         }
 
         // --- DATOS BÁSICOS ---
-        function generarId() { 
-            return Date.now().toString() + Math.random().toString(36).substr(2, 5); 
+        function escapeText(value) {
+            const span = document.createElement('span');
+            span.textContent = String(value);
+            return span.innerHTML;
+        }
+
+        function generarId() {
+            return Date.now().toString() + Math.random().toString(36).substr(2, 5);
         }
 
         function cargarDatos() {
             ['ram', 'audiobooks', 'migas'].forEach(tipo => {
-                const datos = JSON.parse(localStorage.getItem(`nexus_${tipo}`)) || [];
+                const datos = leerLista(`nexus_${tipo}`);
                 const lista = document.getElementById(`${tipo}List`);
                 if(lista) {
                     lista.innerHTML = '';
-                    datos.forEach(item => { 
-                        const text = item.text || item; 
-                        const id = item.id || generarId();
-                        lista.innerHTML += `<li><span style="word-break: break-word; flex:1; padding-right:15px;">${text}</span> <button class="action-icon delete" onclick="borrarDato('${tipo}', '${id}')">✕</button></li>`; 
+                    datos.forEach((item, index) => {
+                        const li = document.createElement('li');
+                        const text = document.createElement('span');
+                        text.style.cssText = 'word-break: break-word; flex:1; padding-right:15px;';
+                        text.textContent = item.text ?? item;
+                        const button = document.createElement('button');
+                        button.className = 'action-icon delete';
+                        button.textContent = '✕';
+                        button.setAttribute('aria-label', 'Eliminar nota');
+                        button.onclick = () => borrarDato(tipo, item, index);
+                        li.append(text, button);
+                        lista.appendChild(li);
                     });
                 }
             });
@@ -986,19 +1061,20 @@
 
         function guardarDato(tipo) {
             const inputId = tipo === 'audiobooks' ? 'audiobookNote' : (tipo === 'migas' ? 'migaInput' : 'ramInput');
-            const input = document.getElementById(inputId); 
+            const input = document.getElementById(inputId);
             if(!input.value.trim()) return;
-            const datos = JSON.parse(localStorage.getItem(`nexus_${tipo}`)) || [];
-            datos.push({ id: generarId(), text: input.value.trim() }); 
-            localStorage.setItem(`nexus_${tipo}`, JSON.stringify(datos));
-            input.value = ''; 
+            const datos = leerLista(`nexus_${tipo}`);
+            datos.push({ id: generarId(), text: input.value.trim() });
+            datosLocales.setItem(`nexus_${tipo}`, JSON.stringify(datos));
+            input.value = '';
             cargarDatos();
         }
 
-        function borrarDato(tipo, id) {
-            let datos = JSON.parse(localStorage.getItem(`nexus_${tipo}`)) || [];
-            datos = datos.filter(d => (d.id ? d.id !== id : d !== id)); 
-            localStorage.setItem(`nexus_${tipo}`, JSON.stringify(datos)); 
+        function borrarDato(tipo, item, index) {
+            let datos = leerLista(`nexus_${tipo}`);
+            if (item.id) datos = datos.filter(d => d.id !== item.id);
+            else if (datos[index] === item) datos.splice(index, 1);
+            datosLocales.setItem(`nexus_${tipo}`, JSON.stringify(datos));
             cargarDatos();
         }
 
@@ -1011,7 +1087,7 @@
 
         function selectTag(btn, tag) {
             document.querySelectorAll('#tagsContainer .tag-btn').forEach(b => b.classList.remove('active'));
-            btn.classList.add('active'); 
+            btn.classList.add('active');
             document.getElementById('agendaTag').value = tag;
         }
 
@@ -1025,43 +1101,43 @@
         }
 
         function cargarAgenda() {
-            let agenda = JSON.parse(localStorage.getItem('nexus_agenda')) || [];
-            let needsSave = false; 
-            
-            agenda.forEach(t => { 
-                if(!t.id) { t.id = generarId(); needsSave = true; } 
+            let agenda = leerLista('nexus_agenda');
+            let needsSave = false;
+
+            agenda.forEach(t => {
+                if(!t.id) { t.id = generarId(); needsSave = true; }
             });
-            if(needsSave) localStorage.setItem('nexus_agenda', JSON.stringify(agenda));
-            
-            agenda.sort((a, b) => { 
-                if (a.date !== b.date) return a.date.localeCompare(b.date); 
-                return (a.time || "23:59").localeCompare(b.time || "23:59"); 
+            if(needsSave) datosLocales.setItem('nexus_agenda', JSON.stringify(agenda));
+
+            agenda.sort((a, b) => {
+                if (a.date !== b.date) return a.date.localeCompare(b.date);
+                return (a.time || "23:59").localeCompare(b.time || "23:59");
             });
 
-            const listaHoy = document.getElementById('agendaHoyList'); 
-            const listaHoyCompletadas = document.getElementById('agendaHoyCompletadas'); 
+            const listaHoy = document.getElementById('agendaHoyList');
+            const listaHoyCompletadas = document.getElementById('agendaHoyCompletadas');
             const listaFuturo = document.getElementById('agendaFuturoList');
-            
-            listaHoy.innerHTML = ''; 
-            listaHoyCompletadas.innerHTML = ''; 
+
+            listaHoy.innerHTML = '';
+            listaHoyCompletadas.innerHTML = '';
             listaFuturo.innerHTML = '';
 
-            const tz = (new Date()).getTimezoneOffset() * 60000; 
+            const tz = (new Date()).getTimezoneOffset() * 60000;
             const hoy = (new Date(Date.now() - tz)).toISOString().slice(0, 10);
-            let tareasHoy = 0; 
+            let tareasHoy = 0;
             let completadasHoy = 0;
 
             agenda.forEach(item => {
-                const [y, m, d] = item.date.split('-'); 
-                const timeStr = item.time ? `<span style="color:var(--text-main); margin-right:10px; font-weight:600;">${item.time}</span>` : '';
-                const style = getTagStyle(item.tag); 
+                const [y, m, d] = item.date.split('-');
+                const timeStr = item.time ? `<span style="color:var(--text-main); margin-right:10px; font-weight:600;">${escapeText(item.time)}</span>` : '';
+                const style = getTagStyle(item.tag);
                 const recIcon = item.isRecurring ? '🔁 ' : '';
-                const tagStr = item.tag ? `<span class="tag-badge" style="background: ${style.bg}; color: ${style.color};">${item.tag}</span>` : '';
+                const tagStr = item.tag ? `<span class="tag-badge" style="background: ${style.bg}; color: ${style.color};">${escapeText(item.tag)}</span>` : '';
                 const checkedAttr = item.completed ? 'checked' : '';
 
-                if (item.date <= hoy) { 
-                    tareasHoy++; 
-                    if(item.completed) completadasHoy++; 
+                if (item.date <= hoy) {
+                    tareasHoy++;
+                    if(item.completed) completadasHoy++;
                 }
 
                 const liHtml = `
@@ -1070,7 +1146,7 @@
                         <input type="checkbox" class="custom-check" ${checkedAttr} onchange="toggleCompletarAgenda('${item.id}')">
                         <div style="flex: 1; padding-top:2px;">
                             <div style="margin-bottom:6px;">${tagStr}</div>
-                            <div style="line-height:1.4; font-size:1.05rem; ${item.completed ? 'text-decoration: line-through;' : ''}"><strong>${recIcon}</strong>${item.text}</div>
+                            <div style="line-height:1.4; font-size:1.05rem; ${item.completed ? 'text-decoration: line-through;' : ''}"><strong>${recIcon}</strong>${escapeText(item.text)}</div>
                             <div style="font-size:0.85em; margin-top:8px; display:flex; align-items:center;">${timeStr}<span style="color:var(--text-muted)">${d}/${m}/${y}</span></div>
                         </div>
                         <div style="display:flex; flex-direction:column; gap:5px; border-left: 1px solid rgba(255,255,255,0.05); padding-left: 8px;">
@@ -1081,23 +1157,23 @@
                     </div>
                 </li>`;
 
-                if (item.date <= hoy) { 
-                    if(item.completed) listaHoyCompletadas.innerHTML += liHtml; 
-                    else listaHoy.innerHTML += liHtml; 
-                } else { 
-                    listaFuturo.innerHTML += liHtml; 
+                if (item.date <= hoy) {
+                    if(item.completed) listaHoyCompletadas.innerHTML += liHtml;
+                    else listaHoy.innerHTML += liHtml;
+                } else {
+                    listaFuturo.innerHTML += liHtml;
                 }
             });
 
-            const progText = document.getElementById('agendaProgressText'); 
+            const progText = document.getElementById('agendaProgressText');
             const progBar = document.getElementById('agendaProgressBar');
-            
-            if(tareasHoy === 0) { 
-                progText.innerText = "Día libre"; 
-                progBar.style.width = "0%"; 
-            } else { 
-                progText.innerText = `${completadasHoy}/${tareasHoy}`; 
-                progBar.style.width = `${(completadasHoy/tareasHoy)*100}%`; 
+
+            if(tareasHoy === 0) {
+                progText.innerText = "Día libre";
+                progBar.style.width = "0%";
+            } else {
+                progText.innerText = `${completadasHoy}/${tareasHoy}`;
+                progBar.style.width = `${(completadasHoy/tareasHoy)*100}%`;
             }
 
             document.getElementById('completedTasksDetails').style.display = completadasHoy > 0 ? 'block' : 'none';
@@ -1106,526 +1182,575 @@
         }
 
         function guardarAgenda() {
-            const tag = document.getElementById('agendaTag').value; 
+            const tag = document.getElementById('agendaTag').value;
             const dateStr = document.getElementById('agendaDate').value;
-            const time = document.getElementById('agendaTime').value; 
+            const time = document.getElementById('agendaTime').value;
             const text = document.getElementById('agendaText').value;
-            const recurrencia = document.getElementById('agendaRecurrencia').value; 
+            const recurrencia = document.getElementById('agendaRecurrencia').value;
             const bat = parseInt(document.getElementById('socialBatterySlider').value);
-            
-            if(bat <= 20 && (tag.includes('Clases') || tag.includes('Proyectos'))) { 
-                if(!confirm("⚠️ El Búho advierte: Tienes la batería social baja. ¿Seguro que quieres agendar esto hoy?")) return; 
+
+            if(bat <= 20 && (tag.includes('Clases') || tag.includes('Proyectos'))) {
+                if(!confirm("⚠️ El Búho advierte: Tienes la batería social baja. ¿Seguro que quieres agendar esto hoy?")) return;
             }
             if(!dateStr || !text.trim()) return;
-            
-            const agenda = JSON.parse(localStorage.getItem('nexus_agenda')) || []; 
-            const repeticiones = recurrencia === 'none' ? 1 : 12; 
-            
+
+            const agenda = leerLista('nexus_agenda');
+            const repeticiones = recurrencia === 'none' ? 1 : 12;
+
             for(let i=0; i<repeticiones; i++) {
                 let dateObj = new Date(dateStr);
-                if(recurrencia === 'daily') dateObj.setDate(dateObj.getDate() + i);
-                if(recurrencia === 'weekly') dateObj.setDate(dateObj.getDate() + (i * 7));
-                if(recurrencia === 'biweekly') dateObj.setDate(dateObj.getDate() + (i * 14));
-                if(recurrencia === 'monthly') dateObj.setMonth(dateObj.getMonth() + i);
-                
-                agenda.push({ 
-                    id: generarId(), 
-                    date: dateObj.toISOString().slice(0, 10), 
-                    time: time, 
-                    text: text.trim(), 
-                    tag: tag, 
-                    completed: false, 
-                    isRecurring: recurrencia !== 'none' 
+                if(recurrencia === 'daily') dateObj.setUTCDate(dateObj.getUTCDate() + i);
+                if(recurrencia === 'weekly') dateObj.setUTCDate(dateObj.getUTCDate() + (i * 7));
+                if(recurrencia === 'biweekly') dateObj.setUTCDate(dateObj.getUTCDate() + (i * 14));
+                if (recurrencia === 'monthly') {
+                    // Conservar el día original y limitarlo al último día del mes de destino.
+                    const day = dateObj.getUTCDate();
+                    dateObj.setUTCMonth(dateObj.getUTCMonth() + i + 1, 0);
+                    dateObj.setUTCDate(Math.min(day, dateObj.getUTCDate()));
+                }
+
+                agenda.push({
+                    id: generarId(),
+                    date: dateObj.toISOString().slice(0, 10),
+                    time: time,
+                    text: text.trim(),
+                    tag: tag,
+                    completed: false,
+                    isRecurring: recurrencia !== 'none'
                 });
             }
-            localStorage.setItem('nexus_agenda', JSON.stringify(agenda)); 
-            document.getElementById('agendaText').value = ''; 
+            datosLocales.setItem('nexus_agenda', JSON.stringify(agenda));
+            document.getElementById('agendaText').value = '';
             cargarAgenda();
         }
 
-        function encontrarCita(id) { 
-            const agenda = JSON.parse(localStorage.getItem('nexus_agenda')) || []; 
-            return { agenda, index: agenda.findIndex(t => t.id === id) }; 
+        function encontrarCita(id) {
+            const agenda = leerLista('nexus_agenda');
+            return { agenda, index: agenda.findIndex(t => t.id === id) };
         }
 
-        function borrarAgenda(id) { 
-            const { agenda, index } = encontrarCita(id); 
-            if(index > -1) { 
-                agenda.splice(index, 1); 
-                localStorage.setItem('nexus_agenda', JSON.stringify(agenda)); 
-                cargarAgenda(); 
-            } 
+        function borrarAgenda(id) {
+            const { agenda, index } = encontrarCita(id);
+            if(index > -1) {
+                agenda.splice(index, 1);
+                datosLocales.setItem('nexus_agenda', JSON.stringify(agenda));
+                cargarAgenda();
+            }
         }
 
-        function toggleCompletarAgenda(id) { 
-            const { agenda, index } = encontrarCita(id); 
-            if(index > -1) { 
-                agenda[index].completed = !agenda[index].completed; 
-                localStorage.setItem('nexus_agenda', JSON.stringify(agenda)); 
-                cargarAgenda(); 
-            } 
+        function toggleCompletarAgenda(id) {
+            const { agenda, index } = encontrarCita(id);
+            if(index > -1) {
+                agenda[index].completed = !agenda[index].completed;
+                datosLocales.setItem('nexus_agenda', JSON.stringify(agenda));
+                cargarAgenda();
+            }
         }
 
         function posponerAgenda(id) {
             const { agenda, index } = encontrarCita(id);
-            if(index > -1) { 
-                let dateObj = new Date(agenda[index].date); 
-                dateObj.setDate(dateObj.getDate() + 1); 
-                agenda[index].date = dateObj.toISOString().slice(0, 10); 
-                agenda[index].completed = false; 
-                localStorage.setItem('nexus_agenda', JSON.stringify(agenda)); 
-                cargarAgenda(); 
+            if(index > -1) {
+                const now = new Date();
+                const today = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+                const dateObj = new Date(agenda[index].date < today ? today : agenda[index].date);
+                dateObj.setUTCDate(dateObj.getUTCDate() + 1);
+                agenda[index].date = dateObj.toISOString().slice(0, 10);
+                agenda[index].completed = false;
+                datosLocales.setItem('nexus_agenda', JSON.stringify(agenda));
+                cargarAgenda();
             }
         }
 
         function abrirEdicion(id) {
-            const { agenda, index } = encontrarCita(id); 
+            const { agenda, index } = encontrarCita(id);
             if(index === -1) return;
             const item = agenda[index];
-            document.getElementById('editId').value = item.id; 
+            document.getElementById('editId').value = item.id;
             document.getElementById('editText').value = item.text;
-            document.getElementById('editDate').value = item.date; 
+            document.getElementById('editDate').value = item.date;
             document.getElementById('editTime').value = item.time || '';
-            const selectTag = document.getElementById('editTag'); 
+            const selectTag = document.getElementById('editTag');
             if(Array.from(selectTag.options).some(o => o.value === item.tag)) selectTag.value = item.tag;
             document.getElementById('edit-overlay').classList.add('visible');
         }
 
-        function cerrarEdicion() { 
-            document.getElementById('edit-overlay').classList.remove('visible'); 
+        function cerrarEdicion() {
+            document.getElementById('edit-overlay').classList.remove('visible');
         }
 
         function guardarEdicionAgenda() {
-            const id = document.getElementById('editId').value; 
+            const id = document.getElementById('editId').value;
             const { agenda, index } = encontrarCita(id);
             if(index > -1) {
-                agenda[index].text = document.getElementById('editText').value.trim(); 
+                agenda[index].text = document.getElementById('editText').value.trim();
+                if (!document.getElementById('editDate').value) {
+                    document.getElementById('editDate').focus();
+                    return;
+                }
                 agenda[index].date = document.getElementById('editDate').value;
-                agenda[index].time = document.getElementById('editTime').value; 
+                agenda[index].time = document.getElementById('editTime').value;
                 agenda[index].tag = document.getElementById('editTag').value;
-                localStorage.setItem('nexus_agenda', JSON.stringify(agenda)); 
-                cerrarEdicion(); 
+                datosLocales.setItem('nexus_agenda', JSON.stringify(agenda));
+                cerrarEdicion();
                 cargarAgenda();
             }
         }
 
         let currentZenId = null;
         function iniciarModoZen() {
-            const agenda = JSON.parse(localStorage.getItem('nexus_agenda')) || []; 
-            const tz = (new Date()).getTimezoneOffset() * 60000; 
+            const agenda = leerLista('nexus_agenda');
+            const tz = (new Date()).getTimezoneOffset() * 60000;
             const hoy = (new Date(Date.now() - tz)).toISOString().slice(0, 10);
-            
+
             let pendientes = agenda.filter(t => t.date <= hoy && !t.completed);
-            pendientes.sort((a, b) => { 
-                if (a.date !== b.date) return a.date.localeCompare(b.date); 
-                return (a.time || "23:59").localeCompare(b.time || "23:59"); 
+            pendientes.sort((a, b) => {
+                if (a.date !== b.date) return a.date.localeCompare(b.date);
+                return (a.time || "23:59").localeCompare(b.time || "23:59");
             });
-            
+
             if(pendientes.length === 0) { alert("¡Día libre! No hay tareas pendientes."); return; }
-            currentZenId = pendientes[0].id; 
-            document.getElementById('zenTaskText').innerText = pendientes[0].text; 
+            currentZenId = pendientes[0].id;
+            document.getElementById('zenTaskText').innerText = pendientes[0].text;
             document.getElementById('zen-overlay').classList.add('visible');
         }
 
-        function completarZen() { 
-            if(currentZenId) { toggleCompletarAgenda(currentZenId); if(navigator.vibrate) navigator.vibrate(200); } 
-            cerrarZen(); 
+        function completarZen() {
+            if(currentZenId) { toggleCompletarAgenda(currentZenId); if(navigator.vibrate) navigator.vibrate(200); }
+            cerrarZen();
         }
 
-        function cerrarZen() { 
-            document.getElementById('zen-overlay').classList.remove('visible'); 
-            currentZenId = null; 
+        function cerrarZen() {
+            document.getElementById('zen-overlay').classList.remove('visible');
+            currentZenId = null;
         }
 
         // --- GROQ IA & DESBLOQUEADOR ---
-        function usarPromptRapido(prompt) { 
-            document.getElementById('iaInput').value = prompt; 
-            document.getElementById('iaInput').focus(); 
+        function usarPromptRapido(prompt) {
+            document.getElementById('iaInput').value = prompt;
+            document.getElementById('iaInput').focus();
         }
 
         function pedirMicropaso() {
-            const obj = document.getElementById('bloqueoInput').value.trim(); 
+            const obj = document.getElementById('bloqueoInput').value.trim();
             if(!obj) return;
             const prompt = `Tengo parálisis por análisis ahora mismo (disfunción ejecutiva). Tengo que hacer esto: "${obj}". Dame ÚNICA Y EXCLUSIVAMENTE el primer paso físico, el más ridículo, diminuto y fácil posible para empezar. Ni siquiera me pidas que termine la tarea. Una sola frase.`;
-            document.getElementById('iaInput').value = prompt; 
-            document.getElementById('bloqueoInput').value = ''; 
+            document.getElementById('iaInput').value = prompt;
+            document.getElementById('bloqueoInput').value = '';
             enviarIA();
         }
 
         async function enviarIA() {
-            const input = document.getElementById('iaInput'); 
-            const texto = input.value.trim(); 
+            const input = document.getElementById('iaInput');
+            const texto = input.value.trim();
             if(!texto) return;
-            
-            const apiKey = localStorage.getItem('nexus_groqkey'); 
+
+            const apiKey = datosLocales.getItem('nexus_groqkey');
             const chatBox = document.getElementById('chatBox');
-            
-            chatBox.innerHTML += `<div class="msg user">${texto}</div>`; 
-            input.value = ''; 
+
+            const userMessage = document.createElement('div');
+            userMessage.className = 'msg user';
+            userMessage.textContent = texto;
+            chatBox.appendChild(userMessage);
+            input.value = '';
             chatBox.scrollTop = chatBox.scrollHeight;
-            
-            if(!apiKey) { 
-                chatBox.innerHTML += `<div class="msg ai" style="color:var(--danger);">Falta API Key. Configúrala en Herramientas.</div>`; 
-                return; 
+
+            if(!apiKey) {
+                chatBox.insertAdjacentHTML('beforeend', '<div class="msg ai" style="color:var(--danger);">Falta API Key. Configúrala en Herramientas.</div>');
+                return;
             }
-            
+
+            const reply = document.createElement('div');
+            reply.className = 'msg ai';
+            reply.textContent = 'Procesando...';
+            chatBox.appendChild(reply);
             try {
-                chatBox.innerHTML += `<div class="msg ai" id="loadingMsg">Procesando...</div>`;
-                const response = await fetch('https://api.groq.com/openai/v1/chat/completions', { 
-                    method: 'POST', 
-                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` }, 
-                    body: JSON.stringify({ 
-                        model: "llama3-70b-8192", 
+                const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+                    body: JSON.stringify({
+                        model: "openai/gpt-oss-120b",
                         messages: [
-                            { role: "system", content: "Eres 'El Búho de Minerva', asistente neurodivergente para un profesor de Latín/Griego de bachillerato en España. Eres estoico, ultraconciso. Si te piden un paso para empezar, da SOLO UNA FRASE con una acción física ridículamente pequeña. Ayudas a evitar tareas que se resuelvan fácil con IA." }, 
+                            { role: "system", content: "Eres 'El Búho de Minerva', asistente neurodivergente para un profesor de Latín/Griego de bachillerato en España. Eres estoico, ultraconciso. Si te piden un paso para empezar, da SOLO UNA FRASE con una acción física ridículamente pequeña. Ayudas a evitar tareas que se resuelvan fácil con IA." },
                             { role: "user", content: texto }
-                        ], 
-                        temperature: 0.4 
-                    }) 
+                        ],
+                        temperature: 0.4
+                    })
                 });
-                
-                const data = await response.json(); 
-                document.getElementById('loadingMsg').remove();
-                if(data.choices) { 
-                    const rawText = data.choices[0].message.content; 
-                    chatBox.innerHTML += `<div class="msg ai">${rawText.replace(/\n/g, '<br>')} <button class="tts-btn" onclick="leerTextoTTS('${encodeURIComponent(rawText.replace(/[*_#]/g, '')).replace(/'/g, "%27")}')">🔊 Leer</button></div>`; 
-                }
-            } catch (e) { 
-                if(document.getElementById('loadingMsg')) document.getElementById('loadingMsg').remove(); 
-                chatBox.innerHTML += `<div class="msg ai" style="color:var(--danger);">Error de conexión o API Key inválida.</div>`; 
+
+                const data = await response.json();
+                const rawText = data.choices?.[0]?.message?.content;
+                if (!response.ok || !rawText) throw new Error('Respuesta no disponible');
+                reply.style.whiteSpace = 'pre-wrap';
+                reply.textContent = rawText + ' ';
+                const read = document.createElement('button');
+                read.className = 'tts-btn';
+                read.textContent = '🔊 Leer';
+                read.onclick = () => leerTextoTTS(encodeURIComponent(rawText.replace(/[*_#]/g, '')));
+                reply.appendChild(read);
+            } catch (e) {
+                reply.style.color = 'var(--danger)';
+                reply.textContent = 'No se pudo obtener respuesta. Revisa la conexión y la configuración de la API.';
             }
             chatBox.scrollTop = chatBox.scrollHeight;
         }
 
-        function guardarConfig() { 
-            localStorage.setItem('nexus_groqkey', document.getElementById('apiKey').value); 
-            document.getElementById('configStatus').style.display = 'block'; 
-            setTimeout(() => document.getElementById('configStatus').style.display = 'none', 3000); 
+        function guardarConfig() {
+            datosLocales.setItem('nexus_groqkey', document.getElementById('apiKey').value);
+            document.getElementById('configStatus').style.display = 'block';
+            setTimeout(() => document.getElementById('configStatus').style.display = 'none', 3000);
         }
 
         // --- AUDIO ---
-        function switchAudioTab(tab) { 
-            document.getElementById('btnTabIvoox').className = tab === 'ivoox' ? '' : 'secondary'; 
-            document.getElementById('btnTabYt').className = tab === 'yt' ? '' : 'secondary'; 
-            document.getElementById('tabIvoox').style.display = tab === 'ivoox' ? 'block' : 'none'; 
-            document.getElementById('tabYt').style.display = tab === 'yt' ? 'block' : 'none'; 
+        function switchAudioTab(tab) {
+            document.getElementById('btnTabIvoox').className = tab === 'ivoox' ? '' : 'secondary';
+            document.getElementById('btnTabYt').className = tab === 'yt' ? '' : 'secondary';
+            document.getElementById('tabIvoox').style.display = tab === 'ivoox' ? 'block' : 'none';
+            document.getElementById('tabYt').style.display = tab === 'yt' ? 'block' : 'none';
         }
 
-        function cargarIvoox() { 
-            const url = document.getElementById('ivooxUrl').value; 
-            const match = url.match(/_rf_(\d+)_/); 
-            if(match && match[1]) { 
-                document.getElementById('ivooxIframe').src = `https://www.ivoox.com/player_ej_${match[1]}_4_1_1.html`; 
-                document.getElementById('ivooxIframe').style.display = 'block'; 
-                guardarHistorialAudio("iVoox", url); 
+        function cargarIvoox() {
+            const url = document.getElementById('ivooxUrl').value;
+            const match = url.match(/_rf_(\d+)_/);
+            if(match && match[1]) {
+                document.getElementById('ivooxIframe').src = `https://www.ivoox.com/player_ej_${match[1]}_4_1_1.html`;
+                document.getElementById('ivooxIframe').style.display = 'block';
+                guardarHistorialAudio("iVoox", url);
             } else {
                 alert("Enlace no válido de iVoox.");
             }
         }
 
-        function cargarYoutube() { 
-            const url = document.getElementById('ytUrl').value; 
-            let id = ''; 
-            if(url.includes('youtu.be/')) id = url.split('youtu.be/')[1].split('?')[0]; 
-            else if(url.includes('v=')) id = url.split('v=')[1].split('&')[0]; 
-            
-            if(id) { 
-                document.getElementById('ytIframe').src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&modestbranding=1&rel=0`; 
-                document.getElementById('ytIframe').style.display = 'block'; 
-                guardarHistorialAudio("YouTube", url); 
+        function cargarYoutube() {
+            const url = document.getElementById('ytUrl').value;
+            let id = '';
+            try {
+                const parsed = new URL(/^[a-z]+:\/\//i.test(url) ? url : 'https://' + url.trim());
+                const host = parsed.hostname.replace(/^(www\.|m\.|music\.)/, '');
+                const parts = parsed.pathname.split('/');
+                if (host === 'youtu.be') id = parts[1];
+                else if (['youtube.com', 'youtube-nocookie.com'].includes(host)) {
+                    id = ['embed', 'shorts', 'live'].includes(parts[1]) ? parts[2] : parsed.searchParams.get('v');
+                }
+            } catch { id = ''; }
+
+            if (/^[a-zA-Z0-9_-]{11}$/.test(id)) {
+                document.getElementById('ytIframe').src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&modestbranding=1&rel=0`;
+                document.getElementById('ytIframe').style.display = 'block';
+                guardarHistorialAudio("YouTube", url);
             } else {
                 alert("Pega un enlace válido de YouTube.");
             }
         }
 
-        function guardarHistorialAudio(tipo, url) { 
-            let history = JSON.parse(localStorage.getItem('nexus_audioHistory')) || []; 
-            history = history.filter(h => h.url !== url); 
-            history.unshift({tipo, url, label: url.substring(0, 35) + '...'}); 
-            if(history.length > 5) history.pop(); 
-            localStorage.setItem('nexus_audioHistory', JSON.stringify(history)); 
-            renderAudioHistory(); 
+        function guardarHistorialAudio(tipo, url) {
+            let history = leerLista('nexus_audioHistory');
+            history = history.filter(h => h.url !== url);
+            history.unshift({tipo, url, label: url.substring(0, 35) + '...'});
+            if(history.length > 5) history.pop();
+            datosLocales.setItem('nexus_audioHistory', JSON.stringify(history));
+            renderAudioHistory();
         }
 
-        function renderAudioHistory() { 
-            const history = JSON.parse(localStorage.getItem('nexus_audioHistory')) || []; 
-            const ul = document.getElementById('audioHistoryList'); 
-            ul.innerHTML = ''; 
-            history.forEach(h => { 
-                ul.innerHTML += `<li style="padding:15px; cursor:pointer;" onclick="reusarAudio('${h.url}')"><span style="color:var(--accent); font-weight:bold; margin-right: 10px;">${h.tipo}</span> <span style="word-break:break-all; color: var(--text-muted); font-size: 0.9em;">${h.label}</span></li>`; 
-            }); 
+        function renderAudioHistory() {
+            const history = leerLista('nexus_audioHistory');
+            const ul = document.getElementById('audioHistoryList');
+            ul.innerHTML = '';
+            history.forEach(h => {
+                ul.innerHTML += `<li style="padding:15px; cursor:pointer;" onclick="reusarAudio(decodeURIComponent('${encodeURIComponent(h.url).replace(/'/g, "%27")}'))"><span style="color:var(--accent); font-weight:bold; margin-right: 10px;">${escapeText(h.tipo)}</span> <span style="word-break:break-all; color: var(--text-muted); font-size: 0.9em;">${escapeText(h.label)}</span></li>`;
+            });
         }
 
-        function reusarAudio(url) { 
-            if(url.includes('ivoox')) { 
-                document.getElementById('ivooxUrl').value = url; 
-                switchAudioTab('ivoox'); 
-                cargarIvoox(); 
-            } else { 
-                document.getElementById('ytUrl').value = url; 
-                switchAudioTab('yt'); 
-                cargarYoutube(); 
-            } 
+        function reusarAudio(url) {
+            if(url.includes('ivoox')) {
+                document.getElementById('ivooxUrl').value = url;
+                switchAudioTab('ivoox');
+                cargarIvoox();
+            } else {
+                document.getElementById('ytUrl').value = url;
+                switchAudioTab('yt');
+                cargarYoutube();
+            }
         }
 
         // --- HERRAMIENTAS EXTRAS ---
-        function cargarPlantillaCorreo() { 
-            const val = document.getElementById('emailTemplate').value; 
-            if(val === 'familias') { 
-                document.getElementById('emailSubject').value = "Evolución académica de Latín/Griego"; 
-                document.getElementById('emailBody').value = "Estimada familia:\n\nMe pongo en contacto para comentarles la evolución de [Nombre] en mi asignatura.\n\n[Detalles].\n\nUn saludo,"; 
-            } else if (val === 'limite') { 
-                document.getElementById('emailSubject').value = "Acuse de recibo"; 
-                document.getElementById('emailBody').value = "Hola,\n\nConfirmo la recepción de tu correo. Lo revisaré con atención y responderé a la mayor brevedad (habitualmente en 48h lectivas).\n\nUn saludo,"; 
-            } else if (val === 'material') { 
-                document.getElementById('emailSubject').value = "Materiales Digitales (Moodle/Genially)"; 
-                document.getElementById('emailBody').value = "Hola,\n\nAdjunto los materiales o el enlace al repositorio (Expediente Roma / Morfosys) para su revisión.\n\nUn saludo,"; 
+        function cargarPlantillaCorreo() {
+            const val = document.getElementById('emailTemplate').value;
+            if(val === 'familias') {
+                document.getElementById('emailSubject').value = "Evolución académica de Latín/Griego";
+                document.getElementById('emailBody').value = "Estimada familia:\n\nMe pongo en contacto para comentarles la evolución de [Nombre] en mi asignatura.\n\n[Detalles].\n\nUn saludo,";
+            } else if (val === 'limite') {
+                document.getElementById('emailSubject').value = "Acuse de recibo";
+                document.getElementById('emailBody').value = "Hola,\n\nConfirmo la recepción de tu correo. Lo revisaré con atención y responderé a la mayor brevedad (habitualmente en 48h lectivas).\n\nUn saludo,";
+            } else if (val === 'material') {
+                document.getElementById('emailSubject').value = "Materiales Digitales (Moodle/Genially)";
+                document.getElementById('emailBody').value = "Hola,\n\nAdjunto los materiales o el enlace al repositorio (Expediente Roma / Morfosys) para su revisión.\n\nUn saludo,";
             } else if (val === 'vacio') {
-                document.getElementById('emailSubject').value = ""; 
+                document.getElementById('emailSubject').value = "";
                 document.getElementById('emailBody').value = "";
             }
         }
 
-        function enviarCorreoSeguro(proveedor) { 
-            const sub = encodeURIComponent(document.getElementById('emailSubject').value); 
-            const body = encodeURIComponent(document.getElementById('emailBody').value); 
-            window.open(proveedor === 'gmail' ? `https://mail.google.com/mail/u/0/?view=cm&fs=1&su=${sub}&body=${body}` : `https://outlook.live.com/mail/0/deeplink/compose?subject=${sub}&body=${body}`, '_blank'); 
+        function enviarCorreoSeguro(proveedor) {
+            const sub = encodeURIComponent(document.getElementById('emailSubject').value);
+            const body = encodeURIComponent(document.getElementById('emailBody').value);
+            window.open(proveedor === 'gmail' ? `https://mail.google.com/mail/u/0/?view=cm&fs=1&su=${sub}&body=${body}` : `https://outlook.live.com/mail/0/deeplink/compose?subject=${sub}&body=${body}`, '_blank');
         }
 
-        function updateBateriaSocial() { 
-            const val = document.getElementById('socialBatterySlider').value; 
-            const status = document.getElementById('socialBatteryStatus'); 
-            if(val < 30) { 
-                status.innerText = "Crítica 🔴 (No asumas extra)"; 
-                status.style.color = "var(--danger)"; 
-            } else if(val < 70) { 
-                status.innerText = "Media 🟡 (Solo lo justo)"; 
-                status.style.color = "var(--warning)"; 
-            } else { 
-                status.innerText = "Óptima 🟢 (Tengo energía social)"; 
-                status.style.color = "var(--success)"; 
-            } 
+        function updateBateriaSocial() {
+            const val = document.getElementById('socialBatterySlider').value;
+            const status = document.getElementById('socialBatteryStatus');
+            if(val < 30) {
+                status.innerText = "Crítica 🔴 (No asumas extra)";
+                status.style.color = "var(--danger)";
+            } else if(val < 70) {
+                status.innerText = "Media 🟡 (Solo lo justo)";
+                status.style.color = "var(--warning)";
+            } else {
+                status.innerText = "Óptima 🟢 (Tengo energía social)";
+                status.style.color = "var(--success)";
+            }
         }
 
-        function guardarBateriaSocial() { 
-            localStorage.setItem('nexus_socialBattery', document.getElementById('socialBatterySlider').value); 
-            const status = document.getElementById('socialBatteryStatus'); 
-            const og = status.innerText; 
-            status.innerText += " (Guardado)"; 
-            setTimeout(() => { status.innerText = og; }, 1500); 
+        function guardarBateriaSocial() {
+            datosLocales.setItem('nexus_socialBattery', document.getElementById('socialBatterySlider').value);
+            const status = document.getElementById('socialBatteryStatus');
+            const og = status.innerText;
+            status.innerText += " (Guardado)";
+            setTimeout(() => { status.innerText = og; }, 1500);
         }
 
         const escudosDefault = [
-            "Te agradezco el mensaje. Mi carga docente me impide asumir nuevos proyectos extracurriculares ahora mismo.", 
-            "He recibido la información. Déjame revisarlo tras mis clases y te doy una respuesta.", 
+            "Te agradezco el mensaje. Mi carga docente me impide asumir nuevos proyectos extracurriculares ahora mismo.",
+            "He recibido la información. Déjame revisarlo tras mis clases y te doy una respuesta.",
             "Para ser más eficiente, ¿podrías pasarme exactamente lo que necesitas en una lista de puntos por email?"
         ];
 
         function cargarEscudos() {
-            let userEscudos = JSON.parse(localStorage.getItem('nexus_escudos')) || []; 
-            const container = document.getElementById('escudosListContainer'); 
+            let userEscudos = leerLista('nexus_escudos');
+            const container = document.getElementById('escudosListContainer');
             container.innerHTML = '';
-            
-            escudosDefault.forEach(esc => { 
-                container.innerHTML += `<button class="secondary" style="text-align: left;" onclick="copiarTextoRapido('${esc.replace(/'/g, "\\'")}', this)">${esc.substring(0,45)}...</button>`; 
+
+            escudosDefault.forEach(esc => {
+                container.innerHTML += `<button class="secondary" style="text-align: left;" onclick="copiarTextoRapido(decodeURIComponent('${encodeURIComponent(esc).replace(/'/g, "%27")}'), this)">${escapeText(esc.substring(0,45))}...</button>`;
             });
-            userEscudos.forEach((esc, index) => { 
-                container.innerHTML += `<div style="display:flex; gap:10px;"><button class="secondary" style="flex:1; text-align: left; border-color: var(--accent);" onclick="copiarTextoRapido('${esc.replace(/'/g, "\\'")}', this)">⭐ ${esc.substring(0,35)}...</button><button onclick="borrarEscudo(${index})" class="danger" style="width:60px;">✕</button></div>`; 
+            userEscudos.forEach((esc, index) => {
+                container.innerHTML += `<div style="display:flex; gap:10px;"><button class="secondary" style="flex:1; text-align: left; border-color: var(--accent);" onclick="copiarTextoRapido(decodeURIComponent('${encodeURIComponent(esc).replace(/'/g, "%27")}'), this)">⭐ ${escapeText(esc.substring(0,35))}...</button><button onclick="borrarEscudo(${index})" class="danger" style="width:60px;">✕</button></div>`;
             });
         }
 
-        function guardarEscudoPersonal() { 
-            const val = document.getElementById('nuevoEscudoInput').value.trim(); 
-            if(!val) return; 
-            let userEscudos = JSON.parse(localStorage.getItem('nexus_escudos')) || []; 
-            userEscudos.push(val); 
-            localStorage.setItem('nexus_escudos', JSON.stringify(userEscudos)); 
-            document.getElementById('nuevoEscudoInput').value = ''; 
-            cargarEscudos(); 
+        function guardarEscudoPersonal() {
+            const val = document.getElementById('nuevoEscudoInput').value.trim();
+            if(!val) return;
+            let userEscudos = leerLista('nexus_escudos');
+            userEscudos.push(val);
+            datosLocales.setItem('nexus_escudos', JSON.stringify(userEscudos));
+            document.getElementById('nuevoEscudoInput').value = '';
+            cargarEscudos();
         }
 
-        function borrarEscudo(index) { 
-            let userEscudos = JSON.parse(localStorage.getItem('nexus_escudos')) || []; 
-            userEscudos.splice(index, 1); 
-            localStorage.setItem('nexus_escudos', JSON.stringify(userEscudos)); 
-            cargarEscudos(); 
+        function borrarEscudo(index) {
+            let userEscudos = leerLista('nexus_escudos');
+            userEscudos.splice(index, 1);
+            datosLocales.setItem('nexus_escudos', JSON.stringify(userEscudos));
+            cargarEscudos();
         }
 
         let alarmIntervalTimer;
+        let alarmStopTimer;
+        let alarmOwnsTone = false;
+
+        function stopAlarmSignal() {
+            if (!alarmStopTimer) return;
+            clearTimeout(alarmStopTimer);
+            alarmStopTimer = null;
+            stopRompeBucles();
+            if (alarmOwnsTone && isPlayingTone) togglePitidoPuro();
+            alarmOwnsTone = false;
+        }
         function setAlarma() {
-            const time = document.getElementById('alarmTimeInput').value; 
+            const time = document.getElementById('alarmTimeInput').value;
             if(!time) return;
-            const statusDiv = document.getElementById('alarmStatus'); 
-            statusDiv.innerText = `Alarma a las ${time}`; 
-            statusDiv.style.display = 'block'; 
+            const statusDiv = document.getElementById('alarmStatus');
+            statusDiv.innerText = `Alarma a las ${time}`;
+            statusDiv.style.display = 'block';
             statusDiv.style.color = 'var(--accent)';
             clearInterval(alarmIntervalTimer);
-            
+
+            stopAlarmSignal();
+            const [hour, minute] = time.split(':').map(Number);
+            const target = new Date();
+            const now = new Date(target);
+            target.setHours(hour, minute, 0, 0);
+            if (target < now && (hour !== now.getHours() || minute !== now.getMinutes())) {
+                target.setDate(target.getDate() + 1);
+            }
             alarmIntervalTimer = setInterval(() => {
-                const now = new Date(); 
-                const nowTime = (now.getHours() < 10 ? '0' : '') + now.getHours() + ":" + (now.getMinutes() < 10 ? '0' : '') + now.getMinutes();
-                if(nowTime === time) { 
-                    clearInterval(alarmIntervalTimer); 
-                    statusDiv.innerText = "¡TIEMPO TERMINADO!"; 
-                    statusDiv.style.color = "var(--danger)"; 
-                    triggerRompeBucles(); 
-                    if(!isPlayingTone) togglePitidoPuro(); 
-                    setTimeout(() => { 
-                        stopRompeBucles(); 
-                        if(isPlayingTone) togglePitidoPuro(); 
-                    }, 10000); 
+                if (Date.now() >= target.getTime()) {
+                    clearInterval(alarmIntervalTimer);
+                    statusDiv.innerText = "¡TIEMPO TERMINADO!";
+                    statusDiv.style.color = "var(--danger)";
+                    triggerRompeBucles();
+                    alarmOwnsTone = !isPlayingTone;
+                    if (alarmOwnsTone) togglePitidoPuro();
+                    alarmStopTimer = setTimeout(() => { stopAlarmSignal(); }, 10000);
                 }
             }, 1000);
         }
 
-        function cancelAlarma() { 
-            clearInterval(alarmIntervalTimer); 
-            document.getElementById('alarmTimeInput').value = ''; 
-            document.getElementById('alarmStatus').style.display = 'none'; 
+        function cancelAlarma() {
+            stopAlarmSignal();
+            clearInterval(alarmIntervalTimer);
+            document.getElementById('alarmTimeInput').value = '';
+            document.getElementById('alarmStatus').style.display = 'none';
         }
 
-        function girarOraculo() { 
-            const input = document.getElementById('oraculoInput').value; 
-            if(!input.trim()) return; 
-            const opciones = input.split(',').map(o => o.trim()).filter(o => o); 
-            if(opciones.length === 0) return; 
-            const res = document.getElementById('oraculoResult'); 
-            res.innerText = "Consultando a los dioses..."; 
-            res.style.display = "block"; 
-            setTimeout(() => { 
-                res.innerText = "👉 " + opciones[Math.floor(Math.random() * opciones.length)]; 
-            }, 500); 
+        function girarOraculo() {
+            const input = document.getElementById('oraculoInput').value;
+            if(!input.trim()) return;
+            const opciones = input.split(',').map(o => o.trim()).filter(o => o);
+            if(opciones.length === 0) return;
+            const res = document.getElementById('oraculoResult');
+            res.innerText = "Consultando a los dioses...";
+            res.style.display = "block";
+            setTimeout(() => {
+                res.innerText = "👉 " + opciones[Math.floor(Math.random() * opciones.length)];
+            }, 500);
         }
 
         let transInterval;
-        function startTransicion() { 
-            clearInterval(transInterval); 
-            let time = 120; 
-            const display = document.getElementById('transicionTime'); 
-            display.style.color = "var(--warning)"; 
-            
-            transInterval = setInterval(() => { 
-                time--; 
-                let m = Math.floor(time / 60), s = time % 60; 
-                display.innerText = `${m < 10 ? '0':''}${m}:${s < 10 ? '0':''}${s}`; 
-                if(time <= 0) { 
-                    clearInterval(transInterval); 
-                    display.innerText = "¡Listo!"; 
-                    display.style.color = "var(--success)"; 
-                    if(navigator.vibrate) navigator.vibrate([500,200,500]); 
-                } 
-            }, 1000); 
+        function startTransicion() {
+            clearInterval(transInterval);
+            const deadline = Date.now() + 120000;
+            const display = document.getElementById('transicionTime');
+            display.style.color = "var(--warning)";
+
+            transInterval = setInterval(() => {
+                const time = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+                let m = Math.floor(time / 60), s = time % 60;
+                display.innerText = `${m < 10 ? '0':''}${m}:${s < 10 ? '0':''}${s}`;
+                if(time <= 0) {
+                    clearInterval(transInterval);
+                    display.innerText = "¡Listo!";
+                    display.style.color = "var(--success)";
+                    if(navigator.vibrate) navigator.vibrate([500,200,500]);
+                }
+            }, 1000);
         }
 
-        function stopTransicion() { 
-            clearInterval(transInterval); 
-            document.getElementById('transicionTime').innerText = "02:00"; 
-            document.getElementById('transicionTime').style.color = "var(--accent)"; 
+        function stopTransicion() {
+            clearInterval(transInterval);
+            document.getElementById('transicionTime').innerText = "02:00";
+            document.getElementById('transicionTime').style.color = "var(--accent)";
         }
 
         let bucleInterval;
-        function triggerRompeBucles() { 
-            document.getElementById('stopBucleBtn').style.display = "inline-block"; 
-            bucleInterval = setInterval(() => { 
-                document.body.style.backgroundColor = document.body.style.backgroundColor === '#FFFFFF' ? 'var(--bg-dark)' : '#FFFFFF'; 
-                if(navigator.vibrate) navigator.vibrate(300); 
-            }, 500); 
+        function triggerRompeBucles() {
+            clearInterval(bucleInterval);
+            let lit = false;
+            document.getElementById('stopBucleBtn').style.display = "inline-block";
+            bucleInterval = setInterval(() => {
+                lit = !lit;
+                if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                    document.body.style.backgroundColor = lit ? 'var(--warning)' : 'var(--bg-dark)';
+                }
+                if(navigator.vibrate) navigator.vibrate(300);
+            }, 500);
         }
 
-        function stopRompeBucles() { 
-            clearInterval(bucleInterval); 
-            document.body.style.backgroundColor = 'var(--bg-dark)'; 
-            document.getElementById('stopBucleBtn').style.display = "none"; 
+        function stopRompeBucles() {
+            clearInterval(bucleInterval);
+            document.body.style.backgroundColor = 'var(--bg-dark)';
+            document.getElementById('stopBucleBtn').style.display = "none";
         }
 
-        function obtenerDopamina(nivel) { 
-            const dict = { 
-                'baja': ["Cierra los ojos 1 min.", "Bebe un vaso de agua.", "Masajea tus sienes profundamente."], 
-                'media': ["Lávate la cara con agua fría.", "Estira los brazos y el cuello.", "Mira por la ventana a lo lejos."], 
-                'alta': ["Haz 10 sentadillas o flexiones.", "Camina 1 min por el pasillo.", "Baila 1 canción energizante."] 
-            }; 
-            const res = document.getElementById('dopaminaResult'); 
-            res.innerText = dict[nivel][Math.floor(Math.random() * dict[nivel].length)]; 
-            res.style.display = "block"; 
+        function obtenerDopamina(nivel) {
+            const dict = {
+                'baja': ["Cierra los ojos 1 min.", "Bebe un vaso de agua.", "Masajea tus sienes profundamente."],
+                'media': ["Lávate la cara con agua fría.", "Estira los brazos y el cuello.", "Mira por la ventana a lo lejos."],
+                'alta': ["Haz 10 sentadillas o flexiones.", "Camina 1 min por el pasillo.", "Baila 1 canción energizante."]
+            };
+            const res = document.getElementById('dopaminaResult');
+            res.innerText = dict[nivel][Math.floor(Math.random() * dict[nivel].length)];
+            res.style.display = "block";
         }
 
-        function evaluarSensorial() { 
-            const media = (parseInt(document.getElementById('sensoryLight').value) + parseInt(document.getElementById('sensorySound').value) + parseInt(document.getElementById('sensoryTouch').value)) / 3; 
-            const res = document.getElementById('sensoryResult'); 
-            res.style.display = "block"; 
-            
-            if(media < 30) { 
-                res.innerText = "Regulado. Sistema nervioso en calma."; 
-                res.style.backgroundColor = "rgba(255,255,255,0.05)"; 
-                res.style.color = "var(--text-main)"; 
-            } else if(media < 70) { 
-                res.innerText = "Sobrecarga inminente. Aisla algún sentido."; 
-                res.style.backgroundColor = "var(--warning)"; 
-                res.style.color = "black"; 
-            } else { 
-                res.innerText = "⚠️ PELIGRO. Apagón sensorial recomendado INMEDIATAMENTE."; 
-                res.style.backgroundColor = "var(--danger)"; 
-                res.style.color = "white"; 
-            } 
+        function evaluarSensorial() {
+            const media = (parseInt(document.getElementById('sensoryLight').value) + parseInt(document.getElementById('sensorySound').value) + parseInt(document.getElementById('sensoryTouch').value)) / 3;
+            const res = document.getElementById('sensoryResult');
+            res.style.display = "block";
+
+            if(media < 30) {
+                res.innerText = "Regulado. Sistema nervioso en calma.";
+                res.style.backgroundColor = "rgba(255,255,255,0.05)";
+                res.style.color = "var(--text-main)";
+            } else if(media < 70) {
+                res.innerText = "Sobrecarga inminente. Aisla algún sentido.";
+                res.style.backgroundColor = "var(--warning)";
+                res.style.color = "black";
+            } else {
+                res.innerText = "⚠️ PELIGRO. Apagón sensorial recomendado INMEDIATAMENTE.";
+                res.style.backgroundColor = "var(--danger)";
+                res.style.color = "white";
+            }
         }
 
-        function cortarParalisis() { 
-            const i = document.getElementById('paraInput').value; 
-            if(!i.trim()) return; 
-            const res = document.getElementById('paraResult'); 
-            res.style.display = "block"; 
-            res.innerHTML = `<h4 style="margin-top:0; color:var(--accent);">Único paso a dar:</h4><p style="margin-bottom:0;">Abre el archivo, libro o herramienta y no escribas NADA. Solo ábrelo, míralo y respira.</p>`; 
+        function cortarParalisis() {
+            const i = document.getElementById('paraInput').value;
+            if(!i.trim()) return;
+            const res = document.getElementById('paraResult');
+            res.style.display = "block";
+            res.innerHTML = `<h4 style="margin-top:0; color:var(--accent);">Único paso a dar:</h4><p style="margin-bottom:0;">Abre el archivo, libro o herramienta y no escribas NADA. Solo ábrelo, míralo y respira.</p>`;
         }
 
         const groundingSteps = [
-            "Busca 5 cosas que puedas VER 👀", 
-            "Busca 4 cosas que puedas TOCAR ✋", 
-            "Busca 3 cosas que puedas OÍR 👂", 
-            "Busca 2 cosas que puedas OLER 👃", 
-            "Busca 1 cosa que puedas SABOREAR 👅", 
+            "Busca 5 cosas que puedas VER 👀",
+            "Busca 4 cosas que puedas TOCAR ✋",
+            "Busca 3 cosas que puedas OÍR 👂",
+            "Busca 2 cosas que puedas OLER 👃",
+            "Busca 1 cosa que puedas SABOREAR 👅",
             "✅ Terminado. Estás aquí y ahora. Respira."
-        ]; 
+        ];
         let groundIndex = 0;
-        
-        function nextGrounding() { 
-            groundIndex++; 
-            if(groundIndex >= groundingSteps.length) groundIndex = groundingSteps.length - 1; 
-            document.getElementById('groundingText').innerText = groundingSteps[groundIndex]; 
+
+        function nextGrounding() {
+            groundIndex++;
+            if(groundIndex >= groundingSteps.length) groundIndex = groundingSteps.length - 1;
+            document.getElementById('groundingText').innerText = groundingSteps[groundIndex];
         }
 
-        function resetGrounding() { 
-            groundIndex = 0; 
-            document.getElementById('groundingText').innerText = groundingSteps[0]; 
+        function resetGrounding() {
+            groundIndex = 0;
+            document.getElementById('groundingText').innerText = groundingSteps[0];
         }
 
-        function triturarPensamiento() { 
-            const input = document.getElementById('obsInput'); 
-            if(!input.value.trim()) return; 
-            input.style.transform = "scale(0.9) translateY(10px)"; 
-            input.style.filter = "blur(5px)"; 
-            if(navigator.vibrate) navigator.vibrate(200); 
-            setTimeout(() => { 
-                input.value = ''; 
-                input.style.transform = "none"; 
-                input.style.filter = "none"; 
-            }, 600); 
+        function triturarPensamiento() {
+            const input = document.getElementById('obsInput');
+            if(!input.value.trim()) return;
+            input.style.transform = "scale(0.9) translateY(10px)";
+            input.style.filter = "blur(5px)";
+            if(navigator.vibrate) navigator.vibrate(200);
+            setTimeout(() => {
+                input.value = '';
+                input.style.transform = "none";
+                input.style.filter = "none";
+            }, 600);
         }
 
         // INIT
         window.onload = () => {
-            cargarDatos(); 
-            cargarAgenda(); 
-            setTodayDefault(); 
-            cargarEscudos(); 
+            cargarDatos();
+            cargarAgenda();
+            setTodayDefault();
+            cargarEscudos();
             renderAudioHistory();
-            
-            const savedKey = localStorage.getItem('nexus_groqkey'); 
+
+            const savedKey = datosLocales.getItem('nexus_groqkey');
             if(savedKey) document.getElementById('apiKey').value = savedKey;
-            
-            const savedBat = localStorage.getItem('nexus_socialBattery'); 
-            if(savedBat) { 
-                document.getElementById('socialBatterySlider').value = savedBat; 
-                updateBateriaSocial(); 
+
+            const savedBat = datosLocales.getItem('nexus_socialBattery');
+            if(savedBat) {
+                document.getElementById('socialBatterySlider').value = savedBat;
+                updateBateriaSocial();
             }
         };
     </script>
